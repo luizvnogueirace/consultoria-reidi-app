@@ -6,14 +6,11 @@ import { Header } from "@/components/header";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
 import { clientFormSchema, type ClientFormValues } from "@/lib/validators";
 import { formatCNPJ, formatPhone } from "@/lib/utils";
 
 export default function NovoClientePage() {
   const router = useRouter();
-  const supabase = createClient();
-  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState<ClientFormValues>({
@@ -34,7 +31,7 @@ export default function NovoClientePage() {
     setErrors((prev) => ({ ...prev, [field]: "" }));
   }
 
-  async function handleSave() {
+  function handleSave() {
     const result = clientFormSchema.safeParse(form);
     if (!result.success) {
       const fieldErrors: Record<string, string> = {};
@@ -45,43 +42,7 @@ export default function NovoClientePage() {
       setErrors(fieldErrors);
       return;
     }
-
-    setSaving(true);
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-
-    // Create client
-    const { data: client, error: clientError } = await supabase
-      .from("clients")
-      .insert({
-        cnpj: form.cnpj,
-        razao_social: form.razao_social,
-        address: form.address,
-        representante: form.representante,
-        email: form.email,
-        whatsapp: form.whatsapp,
-        consultor_id: user.id,
-      })
-      .select()
-      .single();
-
-    if (clientError || !client) {
-      alert("Erro ao cadastrar cliente. Verifique se o CNPJ já existe.");
-      setSaving(false);
-      return;
-    }
-
-    // Create projects (trigger creates checklist + form automatically)
-    const projects = Array.from({ length: form.num_projetos }, (_, i) => ({
-      client_id: client.id,
-      name: `Projeto ${i + 1}`,
-    }));
-
-    await supabase.from("projects").insert(projects);
-
+    alert("Demo: Cliente salvo com sucesso!");
     router.push("/dashboard");
   }
 
@@ -178,12 +139,13 @@ export default function NovoClientePage() {
             </div>
           </div>
           <div className="mt-8 flex justify-end gap-4">
-            <Button variant="secondary" onClick={() => router.push("/dashboard")}>
+            <Button
+              variant="secondary"
+              onClick={() => router.push("/dashboard")}
+            >
               Cancelar
             </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Salvando..." : "Salvar Cliente"}
-            </Button>
+            <Button onClick={handleSave}>Salvar Cliente</Button>
           </div>
         </Card>
       </main>

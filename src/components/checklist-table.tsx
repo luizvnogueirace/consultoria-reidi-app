@@ -5,7 +5,6 @@ import { CheckCircle, XCircle, Upload } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
 import { Textarea } from "@/components/ui/textarea";
 import type { Document, DocumentStatus } from "@/types";
-import { createClient } from "@/lib/supabase/client";
 
 interface ChecklistTableProps {
   documents: Document[];
@@ -18,52 +17,43 @@ export function ChecklistTable({
   documents,
   isConsultor,
   onStatusChange,
-  onRefresh,
 }: ChecklistTableProps) {
+  const [localDocs, setLocalDocs] = useState(documents);
   const [uploading, setUploading] = useState<string | null>(null);
-  const supabase = createClient();
 
-  async function handleFileUpload(doc: Document, file: File) {
+  function handleFileUpload(doc: Document, file: File) {
     if (file.size > 100 * 1024 * 1024) {
       alert("O arquivo excede o limite de 100MB.");
       return;
     }
-
     setUploading(doc.id);
-
-    // Update document record with file info and status
-    const { error } = await supabase
-      .from("documents")
-      .update({
-        file_name: file.name,
-        file_path: `projects/${doc.project_id}/${doc.id}/${file.name}`,
-        status: "enviado" as DocumentStatus,
-      })
-      .eq("id", doc.id);
-
-    if (error) {
-      alert("Erro ao enviar arquivo. Tente novamente.");
-      console.error(error);
-    }
-
-    setUploading(null);
-    onRefresh?.();
+    setTimeout(() => {
+      setLocalDocs((prev) =>
+        prev.map((d) =>
+          d.id === doc.id
+            ? { ...d, file_name: file.name, status: "enviado" as DocumentStatus }
+            : d,
+        ),
+      );
+      setUploading(null);
+    }, 500);
   }
 
-  async function handleObsChange(
-    docId: string,
-    field: "client_obs" | "internal_obs",
-    value: string,
-  ) {
-    await supabase.from("documents").update({ [field]: value }).eq("id", docId);
+  function markNotApplicable(docId: string) {
+    setLocalDocs((prev) =>
+      prev.map((d) =>
+        d.id === docId
+          ? { ...d, status: "nao_aplicavel" as DocumentStatus, file_name: null }
+          : d,
+      ),
+    );
   }
 
-  async function markNotApplicable(docId: string) {
-    await supabase
-      .from("documents")
-      .update({ status: "nao_aplicavel", file_name: null, file_path: null })
-      .eq("id", docId);
-    onRefresh?.();
+  function handleStatusChangeLocal(docId: string, status: DocumentStatus) {
+    setLocalDocs((prev) =>
+      prev.map((d) => (d.id === docId ? { ...d, status } : d)),
+    );
+    onStatusChange?.(docId, status);
   }
 
   return (
@@ -80,7 +70,7 @@ export function ChecklistTable({
           </tr>
         </thead>
         <tbody>
-          {documents.map((doc) => (
+          {localDocs.map((doc) => (
             <tr key={doc.id} className="border-b border-border">
               <td className="p-2">{doc.name}</td>
               <td className="p-2">
@@ -99,13 +89,17 @@ export function ChecklistTable({
                 {isConsultor && doc.status === "enviado" && (
                   <div className="flex gap-2">
                     <button
-                      onClick={() => onStatusChange?.(doc.id, "aprovado")}
+                      onClick={() =>
+                        handleStatusChangeLocal(doc.id, "aprovado")
+                      }
                       className="flex items-center gap-1 text-green-500 hover:text-green-400"
                     >
                       <CheckCircle size={16} /> Aprovar
                     </button>
                     <button
-                      onClick={() => onStatusChange?.(doc.id, "rejeitado")}
+                      onClick={() =>
+                        handleStatusChangeLocal(doc.id, "rejeitado")
+                      }
                       className="flex items-center gap-1 text-red-500 hover:text-red-400"
                     >
                       <XCircle size={16} /> Rejeitar
@@ -147,9 +141,6 @@ export function ChecklistTable({
                     placeholder="Observação interna..."
                     rows={2}
                     className="text-sm"
-                    onBlur={(e) =>
-                      handleObsChange(doc.id, "internal_obs", e.target.value)
-                    }
                   />
                 </td>
               )}
@@ -160,9 +151,6 @@ export function ChecklistTable({
                     placeholder="Observação para o cliente..."
                     rows={2}
                     className="text-sm"
-                    onBlur={(e) =>
-                      handleObsChange(doc.id, "client_obs", e.target.value)
-                    }
                   />
                 ) : (
                   <span>{doc.client_obs || "-"}</span>

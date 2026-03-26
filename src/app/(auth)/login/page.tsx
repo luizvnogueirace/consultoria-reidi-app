@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
 
 type Stage = "initial" | "consultor" | "cliente" | "magic-sent";
 
@@ -14,49 +13,16 @@ export default function LoginPage() {
   const [stage, setStage] = useState<Stage>("initial");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
   const router = useRouter();
-  const supabase = createClient();
 
-  async function handleConsultorLogin() {
-    setLoading(true);
-    setError("");
-
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (authError) {
-      setError("E-mail ou senha inválidos.");
-      setLoading(false);
-      return;
-    }
-
+  function handleConsultorLogin() {
     router.push("/dashboard");
   }
 
-  async function handleMagicLink() {
-    setLoading(true);
-    setError("");
-
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: `${window.location.origin}/projetos`,
-      },
-    });
-
-    if (authError) {
-      setError("Erro ao enviar link. Verifique o e-mail.");
-      setLoading(false);
-      return;
+  function handleMagicLink() {
+    if (email.trim()) {
+      setStage("magic-sent");
     }
-
-    setStage("magic-sent");
-    setLoading(false);
   }
 
   return (
@@ -76,19 +42,10 @@ export default function LoginPage() {
           Acesso à plataforma de consultoria
         </p>
 
-        {error && (
-          <p className="mb-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-
         {/* Seleção de Perfil */}
         {stage === "initial" && (
           <div className="flex flex-col gap-4 sm:flex-row">
-            <Button
-              onClick={() => setStage("consultor")}
-              className="w-full"
-            >
+            <Button onClick={() => setStage("consultor")} className="w-full">
               Entrar como Consultor
             </Button>
             <Button
@@ -123,18 +80,11 @@ export default function LoginPage() {
                 onKeyDown={(e) => e.key === "Enter" && handleConsultorLogin()}
               />
             </div>
-            <Button
-              onClick={handleConsultorLogin}
-              disabled={loading}
-              className="mb-4 w-full"
-            >
-              {loading ? "Entrando..." : "Entrar"}
+            <Button onClick={handleConsultorLogin} className="mb-4 w-full">
+              Entrar
             </Button>
             <button
-              onClick={() => {
-                setStage("initial");
-                setError("");
-              }}
+              onClick={() => setStage("initial")}
               className="text-sm text-muted-foreground hover:text-primary"
             >
               Voltar
@@ -158,18 +108,11 @@ export default function LoginPage() {
             <p className="my-4 text-sm text-muted-foreground">
               Um link de acesso será enviado para seu e-mail.
             </p>
-            <Button
-              onClick={handleMagicLink}
-              disabled={loading}
-              className="mb-4 w-full"
-            >
-              {loading ? "Enviando..." : "Enviar Link Mágico"}
+            <Button onClick={handleMagicLink} className="mb-4 w-full">
+              Enviar Link Mágico
             </Button>
             <button
-              onClick={() => {
-                setStage("initial");
-                setError("");
-              }}
+              onClick={() => setStage("initial")}
               className="text-sm text-muted-foreground hover:text-primary"
             >
               Voltar
@@ -180,18 +123,26 @@ export default function LoginPage() {
         {/* Magic Link Enviado */}
         {stage === "magic-sent" && (
           <div>
-            <div className="mb-4 text-4xl text-primary">✓</div>
+            <div className="mb-4 text-4xl text-primary">&#10003;</div>
             <h3 className="mb-2 text-xl font-bold">Link Enviado!</h3>
             <p className="text-muted-foreground">
               Verifique sua caixa de entrada em <strong>{email}</strong> e
               clique no link para acessar a plataforma.
             </p>
+            <Button
+              variant="secondary"
+              className="mt-6"
+              onClick={() => router.push("/projetos")}
+            >
+              Demo: Acessar como Cliente
+            </Button>
+            <br />
             <button
               onClick={() => {
                 setStage("initial");
                 setEmail("");
               }}
-              className="mt-6 text-sm text-muted-foreground hover:text-primary"
+              className="mt-3 text-sm text-muted-foreground hover:text-primary"
             >
               Voltar ao início
             </button>

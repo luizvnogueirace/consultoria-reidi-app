@@ -3,7 +3,6 @@
 import Link from "next/link";
 import Image from "next/image";
 import { LogOut, ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 interface HeaderProps {
@@ -22,12 +21,6 @@ export function Header({
   backLabel,
 }: HeaderProps) {
   const router = useRouter();
-  const supabase = createClient();
-
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    router.push("/login");
-  }
 
   return (
     <header className="flex items-center justify-between bg-card p-4 shadow-md">
@@ -58,7 +51,7 @@ export function Header({
           </Link>
         ) : (
           <button
-            onClick={handleLogout}
+            onClick={() => router.push("/login")}
             className="flex items-center gap-1 text-muted-foreground hover:text-primary"
           >
             <LogOut size={16} /> Sair
